@@ -1,0 +1,25 @@
+package com.sfdc.tracker.deployment.enums;
+
+public enum MetadataType {
+    APEX_CLASS,
+    APEX_TRIGGER,
+    VISUALFORCE_PAGE,
+    VISUALFORCE_COMPONENT,
+    LWC,
+    AURA_COMPONENT,
+    FLOW,
+    PROCESS_BUILDER,
+    CUSTOM_OBJECT,
+    CUSTOM_FIELD,
+    VALIDATION_RULE,
+    WORKFLOW_RULE,
+    PAGE_LAYOUT,
+    PERMISSION_SET,
+    PROFILE,
+    REPORT,
+    DASHBOARD,
+    EMAIL_TEMPLATE,
+    STATIC_RESOURCE,
+    CUSTOM_LABEL,
+    OTHER
+}

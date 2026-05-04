@@ -1,0 +1,157 @@
+version: '3.8'
+
+services:
+  # === Databases ===
+  auth-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5433:5432"]
+    volumes: [auth-data:/var/lib/postgresql/data]
+    networks: [tracker-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  deployment-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: deployment_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5434:5432"]
+    volumes: [deployment-data:/var/lib/postgresql/data]
+    networks: [tracker-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  audit-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: audit_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5435:5432"]
+    volumes: [audit-data:/var/lib/postgresql/data]
+    networks: [tracker-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  notification-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5436:5432"]
+    volumes: [notification-data:/var/lib/postgresql/data]
+    networks: [tracker-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # === Microservices ===
+  auth-service:
+    build: ./auth-service
+    ports: ["8081:8081"]
+    environment:
+      DB_HOST: auth-db
+      DB_PORT: 5432
+      DB_NAME: auth_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: c2FsZXNmb3JjZS1tZXRhZGF0YS10cmFja2VyLXNlY3JldC1rZXktMjAyNi12ZXJ5LWxvbmctc2VjcmV0
+    depends_on:
+      auth-db: { condition: service_healthy }
+    networks: [tracker-net]
+
+  deployment-service:
+    build: ./deployment-service
+    ports: ["8082:8082"]
+    environment:
+      DB_HOST: deployment-db
+      DB_PORT: 5432
+      DB_NAME: deployment_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: c2FsZXNmb3JjZS1tZXRhZGF0YS10cmFja2VyLXNlY3JldC1rZXktMjAyNi12ZXJ5LWxvbmctc2VjcmV0
+      AUDIT_SERVICE_URL: http://audit-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
+    depends_on:
+      deployment-db: { condition: service_healthy }
+      audit-service: { condition: service_started }
+      notification-service: { condition: service_started }
+    networks: [tracker-net]
+
+  audit-service:
+    build: ./audit-service
+    ports: ["8083:8083"]
+    environment:
+      DB_HOST: audit-db
+      DB_PORT: 5432
+      DB_NAME: audit_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: c2FsZXNmb3JjZS1tZXRhZGF0YS10cmFja2VyLXNlY3JldC1rZXktMjAyNi12ZXJ5LWxvbmctc2VjcmV0
+    depends_on:
+      audit-db: { condition: service_healthy }
+    networks: [tracker-net]
+
+  notification-service:
+    build: ./notification-service
+    ports: ["8084:8084"]
+    environment:
+      DB_HOST: notification-db
+      DB_PORT: 5432
+      DB_NAME: notification_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: c2FsZXNmb3JjZS1tZXRhZGF0YS10cmFja2VyLXNlY3JldC1rZXktMjAyNi12ZXJ5LWxvbmctc2VjcmV0
+    depends_on:
+      notification-db: { condition: service_healthy }
+    networks: [tracker-net]
+
+  # === API Gateway ===
+  api-gateway:
+    build: ./api-gateway
+    ports: ["8080:8080"]
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      DEPLOYMENT_SERVICE_URL: http://deployment-service:8082
+      AUDIT_SERVICE_URL: http://audit-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
+    depends_on:
+      - auth-service
+      - deployment-service
+      - audit-service
+      - notification-service
+    networks: [tracker-net]
+
+  # === Frontend ===
+  frontend:
+    build: ./frontend
+    ports: ["3000:80"]
+    depends_on: [api-gateway]
+    networks: [tracker-net]
+
+volumes:
+  auth-data:
+  deployment-data:
+  audit-data:
+  notification-data:
+
+networks:
+  tracker-net:
+    driver: bridge

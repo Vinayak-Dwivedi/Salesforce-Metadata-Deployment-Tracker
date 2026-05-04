@@ -1,0 +1,84 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders:
+              - "*"
+            exposedHeaders:
+              - "Authorization"
+            allowCredentials: true
+            maxAge: 3600
+
+      routes:
+        # Auth Service
+        - id: auth-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - RewritePath=/api/auth/(?<segment>.*), /api/auth/${segment}
+
+        # Deployment Service
+        - id: deployment-service
+          uri: ${DEPLOYMENT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/deployments/**
+          filters:
+            - RewritePath=/api/deployments/(?<segment>.*), /api/deployments/${segment}
+
+        # Audit Service
+        - id: audit-service
+          uri: ${AUDIT_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/audit/**
+          filters:
+            - RewritePath=/api/audit/(?<segment>.*), /api/audit/${segment}
+
+        # Notification Service
+        - id: notification-service
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - RewritePath=/api/notifications/(?<segment>.*), /api/notifications/${segment}
+
+        # Swagger UIs (per service)
+        - id: auth-swagger
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/auth/swagger-ui/**, /auth/v3/api-docs/**
+
+        - id: deployment-swagger
+          uri: ${DEPLOYMENT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/deployment/swagger-ui/**, /deployment/v3/api-docs/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    gateway:
+      enabled: true
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
